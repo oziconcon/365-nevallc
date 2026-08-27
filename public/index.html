@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lisans Takip</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#16213e">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+    }
+    .login-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .login-box {
+      background: #16213e;
+      padding: 2rem;
+      border-radius: 12px;
+      width: 320px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    .login-box h1 { text-align: center; margin-bottom: 1.5rem; font-size: 1.4rem; }
+    .login-box input {
+      width: 100%;
+      padding: 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #2a2a4a;
+      background: #1a1a2e;
+      color: #eee;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    .login-box button {
+      width: 100%;
+      padding: 0.75rem;
+      background: #0f3460;
+      color: #eee;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .login-box button:hover { background: #16498a; }
+    .error { color: #ff6b6b; text-align: center; margin-top: 0.5rem; font-size: 0.9rem; }
+
+    .app { display: none; padding: 1.5rem; max-width: 900px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+    .header h1 { font-size: 1.4rem; }
+    .header-actions { display: flex; gap: 0.5rem; }
+    .btn {
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .btn-primary { background: #0f3460; color: #eee; }
+    .btn-primary:hover { background: #16498a; }
+    .btn-danger { background: #c0392b; color: #eee; }
+    .btn-danger:hover { background: #e74c3c; }
+    .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+    .btn-notify { background: #2c7a2c; color: #eee; }
+    .btn-notify:hover { background: #3a9a3a; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: #16213e;
+      padding: 1.5rem;
+      border-radius: 12px;
+      width: 360px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    .modal h2 { margin-bottom: 1rem; font-size: 1.1rem; }
+    .form-group { margin-bottom: 0.75rem; }
+    .form-group label { display: block; font-size: 0.85rem; margin-bottom: 0.3rem; color: #aaa; }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%;
+      padding: 0.6rem;
+      border-radius: 8px;
+      border: 1px solid #2a2a4a;
+      background: #1a1a2e;
+      color: #eee;
+      font-size: 0.95rem;
+    }
+    .form-group textarea { height: 80px; resize: vertical; }
+    .modal-actions { display: flex; gap: 0.5rem; margin-top: 1rem; justify-content: flex-end; }
+
+    .licenses-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .license-card {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 1rem;
+      border-left: 4px solid;
+      position: relative;
+    }
+    .license-card.green { border-color: #2ecc71; }
+    .license-card.orange { border-color: #f39c12; }
+    .license-card.red { border-color: #e74c3c; }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; }
+    .card-title { font-weight: 700; font-size: 1rem; }
+    .card-actions { display: flex; gap: 0.3rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .badge-green { background: #1a5c35; color: #2ecc71; }
+    .badge-orange { background: #5c3d0a; color: #f39c12; }
+    .badge-red { background: #5c1a1a; color: #e74c3c; }
+    .card-info { font-size: 0.85rem; color: #aaa; }
+    .card-info span { display: block; margin-bottom: 0.2rem; }
+    .snoozed-label { font-size: 0.75rem; color: #888; margin-top: 0.4rem; font-style: italic; }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: #555;
+    }
+    .empty-state p { font-size: 1.1rem; }
+
+    .notify-bar {
+      background: #0f3460;
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Login -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-box">
+    <h1>🔐 Lisans Takip</h1>
+    <input type="password" id="passwordInput" placeholder="Şifre" />
+    <button onclick="doLogin()">Giriş Yap</button>
+    <div class="error" id="loginError"></div>
+  </div>
+</div>
+
+<!-- App -->
+<div class="app" id="appScreen">
+  <div class="header">
+    <h1>📋 Lisans Takip</h1>
+    <div class="header-actions">
+      <button class="btn btn-notify" onclick="requestNotifyPermission()">🔔 Bildirim</button>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Ekle</button>
+      <button class="btn btn-danger btn-sm" onclick="doLogout()">Çıkış</button>
+    </div>
+  </div>
+
+  <div class="notify-bar" id="notifyBar" style="display:none">
+    <span id="notifyBarText"></span>
+  </div>
+
+  <div class="licenses-grid" id="licensesGrid">
+    <div class="empty-state"><p>Yükleniyor...</p></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Lisans Ekle</h2>
+    <input type="hidden" id="editId" />
+    <div class="form-group">
+      <label>Tenant Adı</label>
+      <input type="text" id="fTenant" placeholder="Örn: Şirket A" />
+    </div>
+    <div class="form-group">
+      <label>Lisans Türü</label>
+      <input type="text" id="fType" placeholder="Örn: Microsoft 365 Business Basic" />
+    </div>
+    <div class="form-group">
+      <label>Bitiş Tarihi</label>
+      <input type="date" id="fDate" />
+    </div>
+    <div class="form-group">
+      <label>Notlar</label>
+      <textarea id="fNotes" placeholder="Opsiyonel notlar..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()" style="background:#2a2a4a">İptal</button>
+      <button class="btn btn-primary" onclick="saveLicense()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://kygbgpvfhbtfxnfcwjqx.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5Z2JncHZmaGJ0ZnhuZmN3anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3OTIwODMsImV4cCI6MjEwMzM2ODA4M30.4DAO74beVomXNp7Oy8MgQATfy_w1tZKTwF9-xFH7H8g';
+const APP_PASSWORD = 'nevallc2025';
+
+// --- AUTH ---
+function doLogin() {
+  const pw = document.getElementById('passwordInput').value;
+  if (pw === APP_PASSWORD) {
+    sessionStorage.setItem('auth', '1');
+    showApp();
+  } else {
+    document.getElementById('loginError').textContent = 'Hatalı şifre';
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('auth');
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+
+function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  loadLicenses();
+  registerSW();
+}
+
+document.getElementById('passwordInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') doLogin();
+});
+
+if (sessionStorage.getItem('auth') === '1') showApp();
+
+// --- SUPABASE ---
+async function sbFetch(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      'Prefer': options.prefer || '',
+      ...options.headers
+    }
+  });
+  if (res.status === 204 || res.status === 201) return null;
+  return res.json();
+}
+
+// --- LICENSES ---
+async function loadLicenses() {
+  const data = await sbFetch('licenses?select=*&order=expiry_date.asc');
+  renderLicenses(data || []);
+}
+
+function daysUntil(dateStr) {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const expiry = new Date(dateStr);
+  expiry.setHours(0,0,0,0);
+  return Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+}
+
+function getColor(days) {
+  if (days <= 5) return 'red';
+  if (days <= 15) return 'orange';
+  return 'green';
+}
+
+function renderLicenses(licenses) {
+  const grid = document.getElementById('licensesGrid');
+  if (!licenses.length) {
+    grid.innerHTML = '<div class="empty-state"><p>Henüz lisans eklenmedi.</p></div>';
+    return;
+  }
+  grid.innerHTML = licenses.map(l => {
+    const days = daysUntil(l.expiry_date);
+    const color = getColor(days);
+    const badgeClass = `badge-${color}`;
+    const label = days < 0 ? 'Süresi doldu' : days === 0 ? 'Bugün bitiyor!' : `${days} gün kaldı`;
+    const snoozed = l.snoozed_until ? `<div class="snoozed-label">⏸ Ertelendi: ${l.snoozed_until}</div>` : '';
+    return `
+      <div class="license-card ${color}">
+        <div class="card-header">
+          <div class="card-title">${l.tenant_name}</div>
+          <div class="card-actions">
+            <button class="btn btn-primary btn-sm" onclick="openEditModal(${l.id})">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteLicense(${l.id})">🗑️</button>
+          </div>
+        </div>
+        <span class="badge ${badgeClass}">${label}</span>
+        <div class="card-info">
+          <span>📦 ${l.license_type}</span>
+          <span>📅 ${l.expiry_date}</span>
+          ${l.notes ? `<span>📝 ${l.notes}</span>` : ''}
+        </div>
+        ${snoozed}
+      </div>
+    `;
+  }).join('');
+}
+
+// --- CRUD ---
+function openAddModal() {
+  document.getElementById('modalTitle').textContent = 'Lisans Ekle';
+  document.getElementById('editId').value = '';
+  document.getElementById('fTenant').value = '';
+  document.getElementById('fType').value = '';
+  document.getElementById('fDate').value = '';
+  document.getElementById('fNotes').value = '';
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+async function openEditModal(id) {
+  const data = await sbFetch(`licenses?id=eq.${id}&select=*`);
+  if (!data || !data[0]) return;
+  const l = data[0];
+  document.getElementById('modalTitle').textContent = 'Lisans Düzenle';
+  document.getElementById('editId').value = l.id;
+  document.getElementById('fTenant').value = l.tenant_name;
+  document.getElementById('fType').value = l.license_type;
+  document.getElementById('fDate').value = l.expiry_date;
+  document.getElementById('fNotes').value = l.notes || '';
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+async function saveLicense() {
+  const id = document.getElementById('editId').value;
+  const body = {
+    tenant_name: document.getElementById('fTenant').value.trim(),
+    license_type: document.getElementById('fType').value.trim(),
+    expiry_date: document.getElementById('fDate').value,
+    notes: document.getElementById('fNotes').value.trim() || null
+  };
+  if (!body.tenant_name || !body.expiry_date) {
+    alert('Tenant adı ve bitiş tarihi zorunlu.');
+    return;
+  }
+  if (id) {
+    await sbFetch(`licenses?id=eq.${id}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: JSON.stringify(body)
+    });
+  } else {
+    await sbFetch('licenses', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: JSON.stringify(body)
+    });
+  }
+  closeModal();
+  loadLicenses();
+}
+
+async function deleteLicense(id) {
+  if (!confirm('Bu lisansı silmek istiyor musun?')) return;
+  await sbFetch(`licenses?id=eq.${id}`, { method: 'DELETE' });
+  loadLicenses();
+}
+
+// --- PWA & SERVICE WORKER ---
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(console.error);
+  }
+}
+
+// --- PUSH NOTIFICATIONS ---
+const VAPID_PUBLIC = 'BIeW1rpBFwe26kU4Z2SOZYmKZmKdX8w67GgFF_4WSCH1p5W7GKhjfxmX7hvUPEkSg3yMoEjB3oHdGEMXIJ9yEmI';
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  return new Uint8Array([...rawData].map(c => c.charCodeAt(0)));
+}
+
+async function requestNotifyPermission() {
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') {
+    showNotifyBar('Bildirim izni verilmedi.', false);
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC)
+    });
+    await sbFetch('push_subscriptions', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: JSON.stringify({ subscription: sub })
+    });
+    showNotifyBar('✅ Bildirimler aktif!', true);
+  } catch (e) {
+    showNotifyBar('Bildirim kaydı başarısız: ' + e.message, false);
+  }
+}
+
+function showNotifyBar(text, success) {
+  const bar = document.getElementById('notifyBar');
+  const txt = document.getElementById('notifyBarText');
+  bar.style.display = 'flex';
+  bar.style.background = success ? '#1a5c35' : '#5c1a1a';
+  txt.textContent = text;
+  setTimeout(() => { bar.style.display = 'none'; }, 4000);
+}
+</script>
+</body>
+</html>
