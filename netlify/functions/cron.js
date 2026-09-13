@@ -6,6 +6,9 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const VAPID_PUBLIC = 'BIeW1rpBFwe26kU4Z2SOZYmKZmKdX8w67GgFF_4WSCH1p5W7GKhjfxmX7hvUPEkSg3yMoEjB3oHdGEMXIJ9yEmI';
 const VAPID_PRIVATE = 'GNrRpjB4bcUJCeg2Kqe4Miyk1PhGgjSjP5Qh_3lwaP8';
 
+const TELEGRAM_TOKEN = process.env.TELEGRAM_TOKEN;
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+
 webpush.setVapidDetails('mailto:info@nevallc.com', VAPID_PUBLIC, VAPID_PRIVATE);
 
 async function sbFetch(path) {
@@ -18,22 +21,32 @@ async function sbFetch(path) {
   return res.json();
 }
 
+async function sendTelegram(message) {
+  await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: TELEGRAM_CHAT_ID,
+      text: message,
+      parse_mode: 'HTML'
+    })
+  });
+}
+
 exports.handler = async (event) => {
-  // Sadece GET ile tetiklenebilir (Netlify scheduled function veya cron servisi)
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Süresi 15 gün veya daha az kalan lisansları çek
     const licenses = await sbFetch('licenses?select=*&order=expiry_date.asc');
     const subscriptions = await sbFetch('push_subscriptions?select=*');
 
+    // Süresi yaklaşan lisansları filtrele (15 gün)
     const urgent = licenses.filter(l => {
       const expiry = new Date(l.expiry_date);
       expiry.setHours(0, 0, 0, 0);
       const days = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
 
-      // Snoozed kontrolü
       if (l.snoozed_until) {
         const snoozeDate = new Date(l.snoozed_until);
         snoozeDate.setHours(0, 0, 0, 0);
@@ -43,35 +56,87 @@ exports.handler = async (event) => {
       return days <= 15 && days >= 0;
     });
 
-    if (!urgent.length || !subscriptions.length) {
-      return { statusCode: 200, body: 'No notifications to send.' };
-    }
-
+    // --- WEB PUSH ---
     const results = [];
+    if (urgent.length && subscriptions.length) {
+      for (const sub of subscriptions) {
+        for (const l of urgent) {
+          const expiry = new Date(l.expiry_date);
+          expiry.setHours(0, 0, 0, 0);
+          const days = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+          const label = days === 0 ? 'Bugün bitiyor!' : `${days} gün kaldı`;
 
-    for (const sub of subscriptions) {
-      for (const l of urgent) {
-        const expiry = new Date(l.expiry_date);
-        expiry.setHours(0, 0, 0, 0);
-        const days = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
-        const label = days === 0 ? 'Bugün bitiyor!' : `${days} gün kaldı`;
+          const payload = JSON.stringify({
+            title: `⚠️ ${l.tenant_name}`,
+            body: `${l.license_type} — ${label}`,
+            data: { id: l.id }
+          });
 
-        const payload = JSON.stringify({
-          title: `⚠️ ${l.tenant_name}`,
-          body: `${l.license_type} — ${label}`,
-          data: { id: l.id }
-        });
-
-        try {
-          await webpush.sendNotification(sub.subscription, payload);
-          results.push(`Sent: ${l.tenant_name}`);
-        } catch (e) {
-          results.push(`Failed: ${l.tenant_name} — ${e.message}`);
+          try {
+            await webpush.sendNotification(sub.subscription, payload);
+            results.push(`Sent: ${l.tenant_name}`);
+          } catch (e) {
+            results.push(`Failed: ${l.tenant_name} — ${e.message}`);
+          }
         }
       }
     }
 
-    return { statusCode: 200, body: results.join('\n') };
+    // --- TELEGRAM ---
+    if (urgent.length && TELEGRAM_TOKEN && TELEGRAM_CHAT_ID) {
+      const expired  = urgent.filter(l => {
+        const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+        return d < 0;
+      });
+      const day1  = urgent.filter(l => {
+        const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+        return d <= 1 && d >= 0;
+      });
+      const day7  = urgent.filter(l => {
+        const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+        return d > 1 && d <= 7;
+      });
+      const day15 = urgent.filter(l => {
+        const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+        return d > 7 && d <= 15;
+      });
+
+      let message = `📋 <b>Lisans Takip Raporu</b>\n📅 ${today.toLocaleDateString('tr-TR')}\n`;
+
+      if (day1.length) {
+        message += `\n🔴 <b>BUGÜN / YARIN BİTİYOR (${day1.length})</b>\n`;
+        for (const l of day1) {
+          const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+          message += `• ${l.tenant_name} — ${l.license_type} (${d === 0 ? 'Bugün' : 'Yarın'})\n`;
+        }
+      }
+
+      if (day7.length) {
+        message += `\n🟠 <b>7 GÜN İÇİNDE BİTİYOR (${day7.length})</b>\n`;
+        for (const l of day7) {
+          const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+          message += `• ${l.tenant_name} — ${l.license_type} (${d} gün kaldı)\n`;
+        }
+      }
+
+      if (day15.length) {
+        message += `\n🟡 <b>15 GÜN İÇİNDE BİTİYOR (${day15.length})</b>\n`;
+        for (const l of day15) {
+          const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
+          message += `• ${l.tenant_name} — ${l.license_type} (${d} gün kaldı)\n`;
+        }
+      }
+
+      message += `\n🔗 <a href="https://365.nevallc.com">365.nevallc.com</a>`;
+
+      await sendTelegram(message);
+    }
+
+    return { 
+      statusCode: 200, 
+      body: urgent.length ? results.join('\n') : 'No notifications to send.'
+    };
+
   } catch (e) {
     return { statusCode: 500, body: e.message };
   }
