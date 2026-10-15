@@ -41,7 +41,7 @@ exports.handler = async (event) => {
     const licenses = await sbFetch('licenses?select=*&order=expiry_date.asc');
     const subscriptions = await sbFetch('push_subscriptions?select=*');
 
-    // Süresi yaklaşan lisansları filtrele (15 gün)
+    // Süresi yaklaşan lisansları filtrele (10 gün)
     const urgent = licenses.filter(l => {
       const expiry = new Date(l.expiry_date);
       expiry.setHours(0, 0, 0, 0);
@@ -53,7 +53,7 @@ exports.handler = async (event) => {
         if (snoozeDate >= today) return false;
       }
 
-      return days <= 15 && days >= 0;
+      return days <= 10 && days >= 0;
     });
 
     // --- WEB PUSH ---
@@ -92,13 +92,13 @@ exports.handler = async (event) => {
         const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
         return d <= 1 && d >= 0;
       });
-      const day7  = urgent.filter(l => {
+      const day3  = urgent.filter(l => {
         const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
-        return d > 1 && d <= 7;
+        return d > 1 && d <= 3;
       });
-      const day15 = urgent.filter(l => {
+      const day10 = urgent.filter(l => {
         const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
-        return d > 7 && d <= 15;
+        return d > 3 && d <= 10;
       });
 
       let message = `📋 <b>Lisans Takip Raporu</b>\n📅 ${today.toLocaleDateString('tr-TR')}\n`;
@@ -111,17 +111,17 @@ exports.handler = async (event) => {
         }
       }
 
-      if (day7.length) {
-        message += `\n🟠 <b>7 GÜN İÇİNDE BİTİYOR (${day7.length})</b>\n`;
-        for (const l of day7) {
+      if (day3.length) {
+        message += `\n🟠 <b>3 GÜN İÇİNDE BİTİYOR (${day3.length})</b>\n`;
+        for (const l of day3) {
           const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
           message += `• ${l.tenant_name} — ${l.license_type} (${d} gün kaldı)\n`;
         }
       }
 
-      if (day15.length) {
-        message += `\n🟡 <b>15 GÜN İÇİNDE BİTİYOR (${day15.length})</b>\n`;
-        for (const l of day15) {
+      if (day10.length) {
+        message += `\n🟡 <b>10 GÜN İÇİNDE BİTİYOR (${day10.length})</b>\n`;
+        for (const l of day10) {
           const d = Math.ceil((new Date(l.expiry_date) - today) / (1000 * 60 * 60 * 24));
           message += `• ${l.tenant_name} — ${l.license_type} (${d} gün kaldı)\n`;
         }
