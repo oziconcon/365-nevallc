@@ -1,4 +1,17 @@
 {
   "v": 1,
-  "passkeys": []
+  "iv": "2CdLrimj3c6MQXd2",
+  "data": "j0109wqf7o04Q6D11HdK1IzjUUymzIavpAtvxEe7VfZrnIsDc4pRrwTxQLcvyXOS03MtdtBH5b8stpCb8x9F1Do9WyLxtNhhAamlc0zLCQZPp46vO1_rlb9aGXN8H4IblEyWUuvd9EAZjT4UCw",
+  "tokenWrap": {
+    "iv": "yChXzXF6xxiS9QP7",
+    "data": "TelGJpcyrztGb7xr1uKpRKvMc8E52h-zbbgwrL-ViYnKWUrZjbBBuw82S1KHOudI"
+  },
+  "passkeys": [
+    {
+      "id": "P8d1DRb5AHly7JbP0D53PQ",
+      "iv": "Ou74tei_fDmcXmZM",
+      "wrapped": "4EzbGw-uAUi-QPYocTZbOi7JufkCpaaC806VIopWtsP-pdHYt5rTOvtRlNJhk7lX",
+      "created": "2026-12-06"
+    }
+  ]
 }
