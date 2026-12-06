@@ -47,13 +47,13 @@
 ### Login
 - Primary: "🔑 Parmak izi ile giriş" (passkey + PRF). Enrol from inside the app with "🔑 Parmak izi" → copy JSON → commit as `public/vault.json` (validate `v === 1` and shape before committing; never edit entries by hand).
 - Fallback: paste the token ("Token ile giriş"). Must always remain available.
-- Token renewal: passkey login → app says token expired → paste new token → app outputs a new vault (same passkeys) → commit it.
+- The owner's app token is set to **no expiration**. Replacement is only needed if it is revoked/regenerated (e.g. lost device, leak): passkey login → app says token invalid → paste new token → app outputs a new vault (same passkeys) → commit it.
 - Passkeys are bound to `365.nevallc.com` (rpId = hostname). Changing the domain invalidates all passkeys.
 - Support: Android/Chrome with Google Password Manager, iOS/macOS 18+. Windows Hello mostly lacks PRF (use phone QR). iCloud and Google passkeys are separate → enrol once per ecosystem.
 
 ### Known limitations
 1. Scheduled Actions may start late (minutes, occasionally more) when GitHub is busy.
-2. Fine-grained tokens expire (max 1 year) → app shows "Anahtar geçersiz veya süresi dolmuş", owner creates a new token.
+2. App token has no expiration. If it is ever revoked, the app shows "Anahtar geçersiz veya süresi dolmuş" → owner creates a new token (see Login).
 3. Two devices editing at the same moment → second save gets a conflict message and must retry.
 4. `actions/deploy-pages` sometimes fails with "Deployment failed, try again later" (seen twice on 2026-12-06): just `gh run rerun <id>`.
 

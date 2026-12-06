@@ -18,7 +18,7 @@ Take one hard problem, think it through, and return a **concise, actionable conc
 ## How to work
 
 1. Restate the problem in one sentence.
-2. Identify the real constraint (GitHub-only by owner's choice, app repo is public, Actions cron runs in UTC and can be late, GitHub API rate limits and `sha` conflicts, token expiry, no build step, single owner on a phone).
+2. Identify the real constraint (GitHub-only by owner's choice, app repo is public, Actions cron runs in UTC and can be late, GitHub API rate limits and `sha` conflicts, token revocation (token itself has no expiry), no build step, single owner on a phone).
 3. Consider at least two approaches: how it works, risks, effort.
 4. Pick one; say why in 2–3 sentences.
 5. Output format:
