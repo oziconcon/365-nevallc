@@ -10,7 +10,7 @@
 - **Stack (GitHub only, no other platform except Telegram):**
   - App: static `public/` (single `index.html` with inline CSS + vanilla JS, `sw.js`, `manifest.json`, icons) → **GitHub Pages** via `.github/workflows/pages.yml`
   - Data: `licenses.json` in the **private** repo `oziconcon/365-nevallc-data`, read/written by the app through the GitHub Contents API
-  - Scheduler: **GitHub Actions** in the data repo (`.github/workflows/check-licenses.yml`) runs `scripts/check-licenses.js` at 09:00, 13:00, 18:00 TR (06/10/15 UTC)
+  - Scheduler: **GitHub Actions** in the data repo (`.github/workflows/check-licenses.yml`) runs `scripts/check-licenses.js` at 09:07, 13:07, 18:07 TR (06:07/10:07/15:07 UTC, off the busy :00 minute)
   - Notifications: Telegram Bot API only (Web Push was removed on purpose)
 - **Languages:** TR only (UI text, Telegram messages).
 - **Deploy:** `git push` to `main` → Pages workflow publishes `public/`. No build step.
@@ -27,7 +27,7 @@
 | `public/manifest.json` | PWA manifest (name "Lisans Takip", theme `#16213e`, bg `#1a1a2e`). |
 | `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages on push. Custom domain is set in repo Pages settings (not a CNAME file). |
 | data repo `licenses.json` | `{ "licenses": [ ... ] }`, sorted by `expiry_date`. Each app edit = one commit ("Lisans eklendi/düzenlendi/silindi: X"). |
-| data repo `scripts/check-licenses.js` | Node 20, no deps. Computes "today" in `Europe/Istanbul`, sends one Telegram message. Exits 1 on failure (GitHub emails the owner). Manual run with the `test` input (`FORCE_REPORT=true`) sends a connection-test message even when nothing is due. |
+| data repo `scripts/check-licenses.js` | Node 20, no deps. Computes "today" in `Europe/Istanbul`, sends one Telegram message. Exits 1 on failure (GitHub emails the owner). Scheduled runs that start during 22:00–08:00 TR (GitHub delay) exit without sending; manual runs are never skipped. Manual run with the `test` input (`FORCE_REPORT=true`) sends a connection-test message even when nothing is due. |
 
 ### Data model (`licenses.json`)
 `id` (int, max+1), `tenant_name`, `license_type`, `expiry_date` (`YYYY-MM-DD`), `snoozed_until` (`YYYY-MM-DD` or null), `notes` (or null), `created_at` (ISO).
@@ -52,7 +52,7 @@
 - Support: Android/Chrome with Google Password Manager, iOS/macOS 18+. Windows Hello mostly lacks PRF (use phone QR). iCloud and Google passkeys are separate → enrol once per ecosystem.
 
 ### Known limitations
-1. Scheduled Actions may start late (minutes, occasionally more) when GitHub is busy.
+1. Scheduled Actions may start late — on 2026-12-06 (workflow's first day) runs were 7–8.5 h late (18:00 report arrived 01:15). Mitigated by :07 minutes and the night guard; a late report may be skipped and comes at the next slot.
 2. App token has no expiration. If it is ever revoked, the app shows "Anahtar geçersiz veya süresi dolmuş" → owner creates a new token (see Login).
 3. Two devices editing at the same moment → second save gets a conflict message and must retry.
 4. `actions/deploy-pages` sometimes fails with "Deployment failed, try again later" (seen twice on 2026-12-06): just `gh run rerun <id>`.
