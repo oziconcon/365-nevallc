@@ -55,6 +55,7 @@
 1. Scheduled Actions may start late (minutes, occasionally more) when GitHub is busy.
 2. Fine-grained tokens expire (max 1 year) → app shows "Anahtar geçersiz veya süresi dolmuş", owner creates a new token.
 3. Two devices editing at the same moment → second save gets a conflict message and must retry.
+4. `actions/deploy-pages` sometimes fails with "Deployment failed, try again later" (seen twice on 2026-12-06): just `gh run rerun <id>`.
 
 ## Role: Orchestrator
 
