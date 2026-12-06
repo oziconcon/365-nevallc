@@ -3,57 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Microsoft 365 lisans bitiş tarihi takibi">
   <title>Lisans Takip</title>
   <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon-192.png">
   <meta name="theme-color" content="#16213e">
   <style>
+    :root {
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --primary: #0f3460;
+      --primary-hover: #16498a;
+      --border: #2a2a4a;
+      --text: #eee;
+      --muted: #aaa;
+      --red: #e74c3c;
+      --orange: #f39c12;
+      --green: #2ecc71;
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', sans-serif;
-      background: #1a1a2e;
-      color: #eee;
+      background: var(--bg);
+      color: var(--text);
       min-height: 100vh;
+    }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 2px solid var(--orange);
+      outline-offset: 2px;
     }
     .login-screen {
       display: flex;
       align-items: center;
       justify-content: center;
       min-height: 100vh;
+      padding: 1rem;
     }
     .login-box {
-      background: #16213e;
+      background: var(--surface);
       padding: 2rem;
       border-radius: 12px;
-      width: 320px;
+      width: 100%;
+      max-width: 360px;
       box-shadow: 0 8px 32px rgba(0,0,0,0.4);
     }
     .login-box h1 { text-align: center; margin-bottom: 1.5rem; font-size: 1.4rem; }
+    .login-box label { display: block; font-size: 0.85rem; margin-bottom: 0.3rem; color: var(--muted); }
     .login-box input {
       width: 100%;
       padding: 0.75rem;
       border-radius: 8px;
-      border: 1px solid #2a2a4a;
-      background: #1a1a2e;
-      color: #eee;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
       font-size: 1rem;
       margin-bottom: 1rem;
     }
     .login-box button {
       width: 100%;
+      min-height: 44px;
       padding: 0.75rem;
-      background: #0f3460;
-      color: #eee;
+      background: var(--primary);
+      color: var(--text);
       border: none;
       border-radius: 8px;
       font-size: 1rem;
       cursor: pointer;
     }
-    .login-box button:hover { background: #16498a; }
+    .login-box button:hover { background: var(--primary-hover); }
+    .login-hint { font-size: 0.8rem; color: var(--muted); margin-top: 1rem; line-height: 1.4; }
     .error { color: #ff6b6b; text-align: center; margin-top: 0.5rem; font-size: 0.9rem; }
 
-    .app { display: none; padding: 1.5rem; max-width: 900px; margin: 0 auto; }
+    .app { display: none; padding: 1rem; max-width: 900px; margin: 0 auto; }
     .header {
       display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 1.5rem;
@@ -61,20 +87,23 @@
     .header h1 { font-size: 1.4rem; }
     .header-actions { display: flex; gap: 0.5rem; }
     .btn {
+      min-height: 44px;
+      min-width: 44px;
       padding: 0.5rem 1rem;
       border-radius: 8px;
       border: none;
       cursor: pointer;
       font-size: 0.9rem;
       font-weight: 600;
+      color: var(--text);
     }
-    .btn-primary { background: #0f3460; color: #eee; }
-    .btn-primary:hover { background: #16498a; }
-    .btn-danger { background: #c0392b; color: #eee; }
-    .btn-danger:hover { background: #e74c3c; }
-    .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
-    .btn-notify { background: #2c7a2c; color: #eee; }
-    .btn-notify:hover { background: #3a9a3a; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .btn-primary { background: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: #c0392b; }
+    .btn-danger:hover { background: var(--red); }
+    .btn-secondary { background: var(--border); }
+    .btn-sm { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
 
     .modal-overlay {
       display: none;
@@ -84,28 +113,33 @@
       z-index: 100;
       align-items: center;
       justify-content: center;
+      padding: 1rem;
     }
     .modal-overlay.active { display: flex; }
     .modal {
-      background: #16213e;
+      background: var(--surface);
       padding: 1.5rem;
       border-radius: 12px;
-      width: 360px;
+      width: 100%;
+      max-width: 400px;
+      max-height: 100%;
+      overflow-y: auto;
       box-shadow: 0 8px 32px rgba(0,0,0,0.5);
     }
     .modal h2 { margin-bottom: 1rem; font-size: 1.1rem; }
     .form-group { margin-bottom: 0.75rem; }
-    .form-group label { display: block; font-size: 0.85rem; margin-bottom: 0.3rem; color: #aaa; }
-    .form-group input, .form-group textarea, .form-group select {
+    .form-group label { display: block; font-size: 0.85rem; margin-bottom: 0.3rem; color: var(--muted); }
+    .form-group input, .form-group textarea {
       width: 100%;
       padding: 0.6rem;
       border-radius: 8px;
-      border: 1px solid #2a2a4a;
-      background: #1a1a2e;
-      color: #eee;
-      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
     }
-    .form-group textarea { height: 80px; resize: vertical; }
+    .form-group textarea { height: 80px; resize: vertical; font-family: inherit; }
+    .form-hint { font-size: 0.75rem; color: #888; margin-top: 0.25rem; }
     .modal-actions { display: flex; gap: 0.5rem; margin-top: 1rem; justify-content: flex-end; }
 
     .licenses-grid {
@@ -114,18 +148,17 @@
       gap: 1rem;
     }
     .license-card {
-      background: #16213e;
+      background: var(--surface);
       border-radius: 12px;
       padding: 1rem;
       border-left: 4px solid;
-      position: relative;
     }
-    .license-card.green { border-color: #2ecc71; }
-    .license-card.orange { border-color: #f39c12; }
-    .license-card.red { border-color: #e74c3c; }
-    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; }
-    .card-title { font-weight: 700; font-size: 1rem; }
-    .card-actions { display: flex; gap: 0.3rem; }
+    .license-card.green { border-color: var(--green); }
+    .license-card.orange { border-color: var(--orange); }
+    .license-card.red { border-color: var(--red); }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem; }
+    .card-title { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+    .card-actions { display: flex; gap: 0.3rem; flex-shrink: 0; }
     .badge {
       display: inline-block;
       padding: 0.2rem 0.6rem;
@@ -134,155 +167,146 @@
       font-weight: 600;
       margin-bottom: 0.5rem;
     }
-    .badge-green { background: #1a5c35; color: #2ecc71; }
-    .badge-orange { background: #5c3d0a; color: #f39c12; }
-    .badge-red { background: #5c1a1a; color: #e74c3c; }
-    .card-info { font-size: 0.85rem; color: #aaa; }
+    .badge-green { background: #1a5c35; color: var(--green); }
+    .badge-orange { background: #5c3d0a; color: var(--orange); }
+    .badge-red { background: #5c1a1a; color: #ff7b6b; }
+    .card-info { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
     .card-info span { display: block; margin-bottom: 0.2rem; }
-    .snoozed-label { font-size: 0.75rem; color: #888; margin-top: 0.4rem; font-style: italic; }
+    .snoozed-label { font-size: 0.75rem; color: #999; margin-top: 0.4rem; font-style: italic; }
 
     .empty-state {
       text-align: center;
-      padding: 3rem;
-      color: #555;
+      padding: 3rem 1rem;
+      color: #777;
     }
     .empty-state p { font-size: 1.1rem; }
 
     .notify-bar {
-      background: #0f3460;
       border-radius: 8px;
       padding: 0.75rem 1rem;
       margin-bottom: 1.5rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
       font-size: 0.9rem;
+    }
+    .notify-bar.ok { background: #1a5c35; }
+    .notify-bar.fail { background: #5c1a1a; }
+
+    @media (min-width: 768px) {
+      .app { padding: 1.5rem; }
     }
   </style>
 </head>
 <body>
 
+<noscript>
+  <p class="empty-state">Bu uygulama JavaScript gerektirir.</p>
+</noscript>
+
 <!-- Login -->
-<div class="login-screen" id="loginScreen">
-  <div class="login-box">
+<main class="login-screen" id="loginScreen">
+  <form class="login-box" id="loginForm">
     <h1>🔐 Lisans Takip</h1>
-    <input type="password" id="passwordInput" placeholder="Şifre" />
-    <button onclick="doLogin()">Giriş Yap</button>
-    <div class="error" id="loginError"></div>
-  </div>
-</div>
+    <label for="tokenInput">GitHub erişim anahtarı</label>
+    <input type="password" id="tokenInput" autocomplete="current-password" placeholder="github_pat_..." required>
+    <button type="submit" id="loginBtn">Giriş Yap</button>
+    <div class="error" id="loginError" role="alert"></div>
+    <p class="login-hint">Anahtar yalnızca bu cihazda saklanır.</p>
+  </form>
+</main>
 
 <!-- App -->
-<div class="app" id="appScreen">
-  <div class="header">
+<main class="app" id="appScreen">
+  <header class="header">
     <h1>📋 Lisans Takip</h1>
     <div class="header-actions">
-      <button class="btn btn-notify" onclick="requestNotifyPermission()">🔔 Bildirim</button>
-      <button class="btn btn-primary" onclick="openAddModal()">+ Ekle</button>
-      <button class="btn btn-danger btn-sm" onclick="doLogout()">Çıkış</button>
+      <button type="button" class="btn btn-primary" id="addBtn">+ Ekle</button>
+      <button type="button" class="btn btn-danger btn-sm" id="logoutBtn">Çıkış</button>
     </div>
-  </div>
+  </header>
 
-  <div class="notify-bar" id="notifyBar" style="display:none">
-    <span id="notifyBarText"></span>
-  </div>
+  <div class="notify-bar" id="notifyBar" role="status" hidden></div>
 
-  <div class="licenses-grid" id="licensesGrid">
+  <section class="licenses-grid" id="licensesGrid" aria-label="Lisanslar">
     <div class="empty-state"><p>Yükleniyor...</p></div>
-  </div>
-</div>
+  </section>
+</main>
 
 <!-- Modal -->
 <div class="modal-overlay" id="modalOverlay">
-  <div class="modal">
+  <form class="modal" id="licenseForm" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h2 id="modalTitle">Lisans Ekle</h2>
-    <input type="hidden" id="editId" />
+    <input type="hidden" id="editId">
     <div class="form-group">
-      <label>Tenant Adı</label>
-      <input type="text" id="fTenant" placeholder="Örn: Şirket A" />
+      <label for="fTenant">Tenant Adı</label>
+      <input type="text" id="fTenant" placeholder="Örn: Şirket A" required>
     </div>
     <div class="form-group">
-      <label>Lisans Türü</label>
-      <input type="text" id="fType" placeholder="Örn: Microsoft 365 Business Basic" />
+      <label for="fType">Lisans Türü</label>
+      <input type="text" id="fType" placeholder="Örn: Microsoft 365 Business Basic">
     </div>
     <div class="form-group">
-      <label>Bitiş Tarihi</label>
-      <input type="date" id="fDate" />
+      <label for="fDate">Bitiş Tarihi</label>
+      <input type="date" id="fDate" required>
     </div>
     <div class="form-group">
-      <label>Notlar</label>
+      <label for="fSnooze">Ertele (bu tarihe kadar bildirim gelmez)</label>
+      <input type="date" id="fSnooze">
+      <div class="form-hint">Boş bırakılırsa erteleme yok.</div>
+    </div>
+    <div class="form-group">
+      <label for="fNotes">Notlar</label>
       <textarea id="fNotes" placeholder="Opsiyonel notlar..."></textarea>
     </div>
     <div class="modal-actions">
-      <button class="btn" onclick="closeModal()" style="background:#2a2a4a">İptal</button>
-      <button class="btn btn-primary" onclick="saveLicense()">Kaydet</button>
+      <button type="button" class="btn btn-secondary" id="cancelBtn">İptal</button>
+      <button type="submit" class="btn btn-primary" id="saveBtn">Kaydet</button>
     </div>
-  </div>
+  </form>
 </div>
 
 <script>
-const SUPABASE_URL = 'https://kygbgpvfhbtfxnfcwjqx.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5Z2JncHZmaGJ0ZnhuZmN3anF4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3OTIwODMsImV4cCI6MjEwMzM2ODA4M30.4DAO74beVomXNp7Oy8MgQATfy_w1tZKTwF9-xFH7H8g';
-const APP_PASSWORD = 'Begum2026@@';
+// Data lives in a private GitHub repo as licenses.json.
+// The fine-grained token (Contents: read/write on that repo only) is the login.
+const DATA_REPO = 'oziconcon/365-nevallc-data';
+const DATA_FILE = 'licenses.json';
+const API_URL = `https://api.github.com/repos/${DATA_REPO}/contents/${DATA_FILE}`;
+const TOKEN_KEY = 'gh_token';
 
-// --- AUTH ---
-function doLogin() {
-  const pw = document.getElementById('passwordInput').value;
-  if (pw === APP_PASSWORD) {
-    sessionStorage.setItem('auth', '1');
-    showApp();
-  } else {
-    document.getElementById('loginError').textContent = 'Hatalı şifre';
-  }
+let licenses = [];
+let fileSha = null;
+
+const $ = (id) => document.getElementById(id);
+
+// --- HELPERS ---
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
 }
 
-function doLogout() {
-  sessionStorage.removeItem('auth');
-  document.getElementById('appScreen').style.display = 'none';
-  document.getElementById('loginScreen').style.display = 'flex';
+function base64ToUtf8(b64) {
+  const bytes = Uint8Array.from(atob(b64.replace(/\n/g, '')), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
 }
 
-function showApp() {
-  document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('appScreen').style.display = 'block';
-  loadLicenses();
-  registerSW();
+function utf8ToBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach((b) => { binary += String.fromCharCode(b); });
+  return btoa(binary);
 }
 
-document.getElementById('passwordInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') doLogin();
-});
-
-if (sessionStorage.getItem('auth') === '1') showApp();
-
-// --- SUPABASE ---
-async function sbFetch(path, options = {}) {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    ...options,
-    headers: {
-      'apikey': SUPABASE_KEY,
-      'Authorization': `Bearer ${SUPABASE_KEY}`,
-      'Content-Type': 'application/json',
-      'Prefer': options.prefer || '',
-      ...options.headers
-    }
-  });
-  if (res.status === 204 || res.status === 201) return null;
-  return res.json();
-}
-
-// --- LICENSES ---
-async function loadLicenses() {
-  const data = await sbFetch('licenses?select=*&order=expiry_date.asc');
-  renderLicenses(data || []);
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  const [y, m, d] = dateStr.split('-');
+  return `${d}.${m}.${y}`;
 }
 
 function daysUntil(dateStr) {
   const today = new Date();
-  today.setHours(0,0,0,0);
-  const expiry = new Date(dateStr);
-  expiry.setHours(0,0,0,0);
-  return Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+  today.setHours(0, 0, 0, 0);
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const expiry = new Date(y, m - 1, d);
+  return Math.round((expiry - today) / (1000 * 60 * 60 * 24));
 }
 
 function getColor(days) {
@@ -291,149 +315,252 @@ function getColor(days) {
   return 'green';
 }
 
-function renderLicenses(licenses) {
-  const grid = document.getElementById('licensesGrid');
+function showNotifyBar(text, success) {
+  const bar = $('notifyBar');
+  bar.textContent = text;
+  bar.className = `notify-bar ${success ? 'ok' : 'fail'}`;
+  bar.hidden = false;
+  clearTimeout(showNotifyBar.timer);
+  showNotifyBar.timer = setTimeout(() => { bar.hidden = true; }, 4000);
+}
+
+// --- GITHUB API ---
+class AuthError extends Error {}
+class ConflictError extends Error {}
+
+async function ghRequest(method, body) {
+  const res = await fetch(API_URL, {
+    method,
+    cache: 'no-store',
+    headers: {
+      'Authorization': `Bearer ${localStorage.getItem(TOKEN_KEY)}`,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(body ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    throw new AuthError(`GitHub ${res.status}`);
+  }
+  if (res.status === 409 || res.status === 422) throw new ConflictError(`GitHub ${res.status}`);
+  if (!res.ok) throw new Error(`GitHub hata: ${res.status}`);
+  return res.json();
+}
+
+async function fetchLicenses() {
+  const file = await ghRequest('GET');
+  fileSha = file.sha;
+  const data = JSON.parse(base64ToUtf8(file.content));
+  licenses = Array.isArray(data.licenses) ? data.licenses : [];
+}
+
+async function saveAll(nextLicenses, message) {
+  const sorted = [...nextLicenses].sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+  const content = JSON.stringify({ licenses: sorted }, null, 2) + '\n';
+  const result = await ghRequest('PUT', {
+    message,
+    content: utf8ToBase64(content),
+    sha: fileSha
+  });
+  fileSha = result.content.sha;
+  licenses = sorted;
+}
+
+function handleError(err) {
+  if (err instanceof AuthError) {
+    doLogout('Anahtar geçersiz veya süresi dolmuş. Yeni anahtarla giriş yapın.');
+  } else if (err instanceof ConflictError) {
+    showNotifyBar('Veri başka bir cihazda değişti. Liste yenilendi, işlemi tekrar yapın.', false);
+    loadLicenses();
+  } else {
+    showNotifyBar('Hata: ' + err.message, false);
+  }
+}
+
+// --- AUTH ---
+async function doLogin(event) {
+  event.preventDefault();
+  const token = $('tokenInput').value.trim();
+  if (!token) return;
+  $('loginBtn').disabled = true;
+  $('loginError').textContent = '';
+  localStorage.setItem(TOKEN_KEY, token);
+  try {
+    await fetchLicenses();
+    $('tokenInput').value = '';
+    showApp();
+  } catch (err) {
+    localStorage.removeItem(TOKEN_KEY);
+    $('loginError').textContent = err instanceof AuthError
+      ? 'Anahtar geçersiz veya bu repoya erişimi yok.'
+      : 'Bağlantı hatası: ' + err.message;
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+}
+
+function doLogout(message) {
+  localStorage.removeItem(TOKEN_KEY);
+  licenses = [];
+  fileSha = null;
+  $('appScreen').style.display = 'none';
+  $('loginScreen').style.display = 'flex';
+  $('loginError').textContent = typeof message === 'string' ? message : '';
+}
+
+function showApp() {
+  $('loginScreen').style.display = 'none';
+  $('appScreen').style.display = 'block';
+  renderLicenses();
+}
+
+// --- LICENSES ---
+async function loadLicenses() {
+  try {
+    await fetchLicenses();
+    renderLicenses();
+  } catch (err) {
+    handleError(err);
+  }
+}
+
+function renderLicenses() {
+  const grid = $('licensesGrid');
   if (!licenses.length) {
     grid.innerHTML = '<div class="empty-state"><p>Henüz lisans eklenmedi.</p></div>';
     return;
   }
-  grid.innerHTML = licenses.map(l => {
+  grid.innerHTML = licenses.map((l) => {
     const days = daysUntil(l.expiry_date);
     const color = getColor(days);
-    const badgeClass = `badge-${color}`;
     const label = days < 0 ? 'Süresi doldu' : days === 0 ? 'Bugün bitiyor!' : `${days} gün kaldı`;
-    const snoozed = l.snoozed_until ? `<div class="snoozed-label">⏸ Ertelendi: ${l.snoozed_until}</div>` : '';
+    const snoozed = l.snoozed_until && daysUntil(l.snoozed_until) >= 0
+      ? `<div class="snoozed-label">⏸ Ertelendi: ${escapeHtml(formatDate(l.snoozed_until))}</div>`
+      : '';
+    const id = escapeHtml(l.id);
     return `
-      <div class="license-card ${color}">
+      <article class="license-card ${color}">
         <div class="card-header">
-          <div class="card-title">${l.tenant_name}</div>
+          <h2 class="card-title">${escapeHtml(l.tenant_name)}</h2>
           <div class="card-actions">
-            <button class="btn btn-primary btn-sm" onclick="openEditModal(${l.id})">✏️</button>
-            <button class="btn btn-danger btn-sm" onclick="deleteLicense(${l.id})">🗑️</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="edit" data-id="${id}" aria-label="Düzenle">✏️</button>
+            <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${id}" aria-label="Sil">🗑️</button>
           </div>
         </div>
-        <span class="badge ${badgeClass}">${label}</span>
+        <span class="badge badge-${color}">${label}</span>
         <div class="card-info">
-          <span>📦 ${l.license_type}</span>
-          <span>📅 ${l.expiry_date}</span>
-          ${l.notes ? `<span>📝 ${l.notes}</span>` : ''}
+          <span>📦 ${escapeHtml(l.license_type)}</span>
+          <span>📅 ${escapeHtml(formatDate(l.expiry_date))}</span>
+          ${l.notes ? `<span>📝 ${escapeHtml(l.notes)}</span>` : ''}
         </div>
         ${snoozed}
-      </div>
+      </article>
     `;
   }).join('');
 }
 
 // --- CRUD ---
-function openAddModal() {
-  document.getElementById('modalTitle').textContent = 'Lisans Ekle';
-  document.getElementById('editId').value = '';
-  document.getElementById('fTenant').value = '';
-  document.getElementById('fType').value = '';
-  document.getElementById('fDate').value = '';
-  document.getElementById('fNotes').value = '';
-  document.getElementById('modalOverlay').classList.add('active');
-}
-
-async function openEditModal(id) {
-  const data = await sbFetch(`licenses?id=eq.${id}&select=*`);
-  if (!data || !data[0]) return;
-  const l = data[0];
-  document.getElementById('modalTitle').textContent = 'Lisans Düzenle';
-  document.getElementById('editId').value = l.id;
-  document.getElementById('fTenant').value = l.tenant_name;
-  document.getElementById('fType').value = l.license_type;
-  document.getElementById('fDate').value = l.expiry_date;
-  document.getElementById('fNotes').value = l.notes || '';
-  document.getElementById('modalOverlay').classList.add('active');
+function openModal(license) {
+  $('modalTitle').textContent = license ? 'Lisans Düzenle' : 'Lisans Ekle';
+  $('editId').value = license ? license.id : '';
+  $('fTenant').value = license ? license.tenant_name : '';
+  $('fType').value = license ? license.license_type || '' : '';
+  $('fDate').value = license ? license.expiry_date : '';
+  $('fSnooze').value = license ? license.snoozed_until || '' : '';
+  $('fNotes').value = license ? license.notes || '' : '';
+  $('modalOverlay').classList.add('active');
+  $('fTenant').focus();
 }
 
 function closeModal() {
-  document.getElementById('modalOverlay').classList.remove('active');
+  $('modalOverlay').classList.remove('active');
 }
 
-async function saveLicense() {
-  const id = document.getElementById('editId').value;
-  const body = {
-    tenant_name: document.getElementById('fTenant').value.trim(),
-    license_type: document.getElementById('fType').value.trim(),
-    expiry_date: document.getElementById('fDate').value,
-    notes: document.getElementById('fNotes').value.trim() || null
+async function saveLicense(event) {
+  event.preventDefault();
+  const id = $('editId').value;
+  const fields = {
+    tenant_name: $('fTenant').value.trim(),
+    license_type: $('fType').value.trim(),
+    expiry_date: $('fDate').value,
+    snoozed_until: $('fSnooze').value || null,
+    notes: $('fNotes').value.trim() || null
   };
-  if (!body.tenant_name || !body.expiry_date) {
+  if (!fields.tenant_name || !fields.expiry_date) {
     alert('Tenant adı ve bitiş tarihi zorunlu.');
     return;
   }
+
+  let next;
+  let message;
   if (id) {
-    await sbFetch(`licenses?id=eq.${id}`, {
-      method: 'PATCH',
-      prefer: 'return=minimal',
-      body: JSON.stringify(body)
-    });
+    next = licenses.map((l) => (String(l.id) === id ? { ...l, ...fields } : l));
+    message = `Lisans düzenlendi: ${fields.tenant_name}`;
   } else {
-    await sbFetch('licenses', {
-      method: 'POST',
-      prefer: 'return=minimal',
-      body: JSON.stringify(body)
-    });
+    const nextId = licenses.reduce((max, l) => Math.max(max, Number(l.id) || 0), 0) + 1;
+    next = [...licenses, { id: nextId, ...fields, created_at: new Date().toISOString() }];
+    message = `Lisans eklendi: ${fields.tenant_name}`;
   }
-  closeModal();
-  loadLicenses();
+
+  $('saveBtn').disabled = true;
+  try {
+    await saveAll(next, message);
+    closeModal();
+    renderLicenses();
+    showNotifyBar('✅ Kaydedildi', true);
+  } catch (err) {
+    closeModal();
+    handleError(err);
+  } finally {
+    $('saveBtn').disabled = false;
+  }
 }
 
 async function deleteLicense(id) {
-  if (!confirm('Bu lisansı silmek istiyor musun?')) return;
-  await sbFetch(`licenses?id=eq.${id}`, { method: 'DELETE' });
+  const license = licenses.find((l) => String(l.id) === id);
+  if (!license) return;
+  if (!confirm(`"${license.tenant_name}" lisansını silmek istiyor musun?`)) return;
+  try {
+    await saveAll(licenses.filter((l) => l !== license), `Lisans silindi: ${license.tenant_name}`);
+    renderLicenses();
+    showNotifyBar('🗑️ Silindi', true);
+  } catch (err) {
+    handleError(err);
+  }
+}
+
+// --- EVENTS ---
+$('loginForm').addEventListener('submit', doLogin);
+$('logoutBtn').addEventListener('click', () => doLogout());
+$('addBtn').addEventListener('click', () => openModal(null));
+$('cancelBtn').addEventListener('click', closeModal);
+$('licenseForm').addEventListener('submit', saveLicense);
+$('modalOverlay').addEventListener('click', (e) => {
+  if (e.target === $('modalOverlay')) closeModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+$('licensesGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  if (btn.dataset.action === 'edit') {
+    openModal(licenses.find((l) => String(l.id) === btn.dataset.id));
+  } else if (btn.dataset.action === 'delete') {
+    deleteLicense(btn.dataset.id);
+  }
+});
+
+// --- STARTUP ---
+if (localStorage.getItem(TOKEN_KEY)) {
+  $('loginScreen').style.display = 'none';
+  $('appScreen').style.display = 'block';
   loadLicenses();
 }
 
-// --- PWA & SERVICE WORKER ---
-function registerSW() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(console.error);
-  }
-}
-
-// --- PUSH NOTIFICATIONS ---
-const VAPID_PUBLIC = 'BIeW1rpBFwe26kU4Z2SOZYmKZmKdX8w67GgFF_4WSCH1p5W7GKhjfxmX7hvUPEkSg3yMoEjB3oHdGEMXIJ9yEmI';
-
-function urlBase64ToUint8Array(base64String) {
-  const padding = '='.repeat((4 - base64String.length % 4) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = atob(base64);
-  return new Uint8Array([...rawData].map(c => c.charCodeAt(0)));
-}
-
-async function requestNotifyPermission() {
-  const permission = await Notification.requestPermission();
-  if (permission !== 'granted') {
-    showNotifyBar('Bildirim izni verilmedi.', false);
-    return;
-  }
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC)
-    });
-    await sbFetch('push_subscriptions', {
-      method: 'POST',
-      prefer: 'return=minimal',
-      body: JSON.stringify({ subscription: sub })
-    });
-    showNotifyBar('✅ Bildirimler aktif!', true);
-  } catch (e) {
-    showNotifyBar('Bildirim kaydı başarısız: ' + e.message, false);
-  }
-}
-
-function showNotifyBar(text, success) {
-  const bar = document.getElementById('notifyBar');
-  const txt = document.getElementById('notifyBarText');
-  bar.style.display = 'flex';
-  bar.style.background = success ? '#1a5c35' : '#5c1a1a';
-  txt.textContent = text;
-  setTimeout(() => { bar.style.display = 'none'; }, 4000);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 </script>
 </body>

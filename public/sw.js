@@ -1,55 +1,38 @@
-const CACHE_NAME = 'lisans-takip-v1';
+// Network-first for same-origin GET requests; cache is only an offline fallback.
+// Bump CACHE_NAME whenever index.html or this file changes.
+const CACHE_NAME = 'lisans-takip-v2';
+const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(['/', '/index.html']);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  // Never touch GitHub API calls or non-GET requests.
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
   event.respondWith(
-    caches.match(event.request).then((response) => {
-      return response || fetch(event.request);
-    })
-  );
-});
-
-self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {};
-  const title = data.title || 'Lisans Takip';
-  const options = {
-    body: data.body || 'Lisans bildirimi',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    tag: 'lisans-bildirim',
-    requireInteraction: true,
-    actions: [
-      { action: 'snooze', title: '⏰ Ertele (yarın)' },
-      { action: 'open', title: '📋 Aç' }
-    ]
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
-});
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-
-  if (event.action === 'snooze') {
-    event.waitUntil(
-      fetch('/api/snooze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: event.notification.data?.id })
+    fetch(request, { cache: 'no-cache' })
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
       })
-    );
-  } else {
-    event.waitUntil(
-      clients.openWindow('/')
-    );
-  }
+      .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+  );
 });

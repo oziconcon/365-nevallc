@@ -1,16 +1,4 @@
+# Temporary: keeps the old Netlify site serving public/ until DNS points to GitHub Pages.
+# Delete this file (and the Netlify site) after the switch.
 [build]
   publish = "public"
-
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
-
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api"
-  status = 200
-
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
