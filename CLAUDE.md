@@ -22,6 +22,7 @@
 | File | Role |
 |---|---|
 | `public/index.html` | Whole app. Login = fine-grained GitHub token (Contents read/write on the data repo only), stored in `localStorage` (`gh_token`). Loads/saves `licenses.json` with `sha`-based optimistic locking (409/422 → reload). |
+| `public/vault.json` | Passkey login vault (public, fully encrypted). `{v:1, iv, data, tokenWrap:{iv,data}, passkeys:[{id, iv, wrapped, created}]}` (one fixed PRF input `PRF_SALT` for all passkeys). Token is encrypted with a random DEK; each passkey wraps the DEK via its WebAuthn **PRF** output (HKDF → AES-GCM, AAD `v1|<credId>`); `tokenWrap` wraps the DEK with a key derived from the token so a token-logged-in device can add a passkey without dropping others. The app never writes it: it shows the new JSON, the owner pastes it to Claude, Claude commits it. |
 | `public/sw.js` | Network-first cache for same-origin GETs only; never touches `api.github.com`. `CACHE_NAME = 'lisans-takip-vN'`. |
 | `public/manifest.json` | PWA manifest (name "Lisans Takip", theme `#16213e`, bg `#1a1a2e`). |
 | `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages on push. Custom domain is set in repo Pages settings (not a CNAME file). |
@@ -42,6 +43,13 @@
 - Data repo Actions secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`.
 - The app repo is public: it must contain **no** secrets, tokens, passwords or customer data. Customer data lives only in the private data repo.
 - Git history of the app repo still contains old Supabase/VAPID keys and the old password. All are dead: Supabase project, Netlify site and cron-job.org job were deleted on 2026-12-06.
+
+### Login
+- Primary: "🔑 Parmak izi ile giriş" (passkey + PRF). Enrol from inside the app with "🔑 Parmak izi" → copy JSON → commit as `public/vault.json` (validate `v === 1` and shape before committing; never edit entries by hand).
+- Fallback: paste the token ("Token ile giriş"). Must always remain available.
+- Token renewal: passkey login → app says token expired → paste new token → app outputs a new vault (same passkeys) → commit it.
+- Passkeys are bound to `365.nevallc.com` (rpId = hostname). Changing the domain invalidates all passkeys.
+- Support: Android/Chrome with Google Password Manager, iOS/macOS 18+. Windows Hello mostly lacks PRF (use phone QR). iCloud and Google passkeys are separate → enrol once per ecosystem.
 
 ### Known limitations
 1. Scheduled Actions may start late (minutes, occasionally more) when GitHub is busy.

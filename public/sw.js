@@ -1,6 +1,6 @@
 // Network-first for same-origin GET requests; cache is only an offline fallback.
 // Bump CACHE_NAME whenever index.html or this file changes.
-const CACHE_NAME = 'lisans-takip-v2';
+const CACHE_NAME = 'lisans-takip-v3';
 const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {

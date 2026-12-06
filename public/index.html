@@ -72,6 +72,23 @@
       cursor: pointer;
     }
     .login-box button:hover { background: var(--primary-hover); }
+    .login-box details summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.9rem;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 0.5rem;
+    }
+    .login-box details[open] summary { margin-bottom: 1rem; }
+    #passkeyBtn { font-size: 1.05rem; font-weight: 600; }
+    .divider { text-align: center; color: #888; font-size: 0.85rem; margin: 1rem 0 0.25rem; }
+    .vault-text { font-size: 0.9rem; color: var(--muted); line-height: 1.5; margin-bottom: 1rem; }
+    .vault-text code { color: var(--text); }
+    .vault-note { color: var(--orange); }
+    .form-group textarea.vault-output { height: 140px; font-family: monospace; font-size: 0.75rem; }
     .login-hint { font-size: 0.8rem; color: var(--muted); margin-top: 1rem; line-height: 1.4; }
     .error { color: #ff6b6b; text-align: center; margin-top: 0.5rem; font-size: 0.9rem; }
 
@@ -205,11 +222,18 @@
 <main class="login-screen" id="loginScreen">
   <form class="login-box" id="loginForm">
     <h1>🔐 Lisans Takip</h1>
-    <label for="tokenInput">GitHub erişim anahtarı</label>
-    <input type="password" id="tokenInput" autocomplete="current-password" placeholder="github_pat_..." required>
-    <button type="submit" id="loginBtn">Giriş Yap</button>
+    <div id="passkeyLogin" hidden>
+      <button type="button" id="passkeyBtn">🔑 Parmak izi ile giriş</button>
+      <div class="divider">veya</div>
+    </div>
+    <details id="tokenLogin" open>
+      <summary>Token ile giriş</summary>
+      <label for="tokenInput">GitHub erişim anahtarı</label>
+      <input type="password" id="tokenInput" autocomplete="current-password" placeholder="github_pat_..." required>
+      <button type="submit" id="loginBtn">Giriş Yap</button>
+      <p class="login-hint">Anahtar yalnızca bu cihazda saklanır.</p>
+    </details>
     <div class="error" id="loginError" role="alert"></div>
-    <p class="login-hint">Anahtar yalnızca bu cihazda saklanır.</p>
   </form>
 </main>
 
@@ -218,6 +242,7 @@
   <header class="header">
     <h1>📋 Lisans Takip</h1>
     <div class="header-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="enrollBtn">🔑 Parmak izi</button>
       <button type="button" class="btn btn-primary" id="addBtn">+ Ekle</button>
       <button type="button" class="btn btn-danger btn-sm" id="logoutBtn">Çıkış</button>
     </div>
@@ -261,6 +286,23 @@
       <button type="submit" class="btn btn-primary" id="saveBtn">Kaydet</button>
     </div>
   </form>
+</div>
+
+<!-- Passkey vault output -->
+<div class="modal-overlay" id="vaultOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="vaultTitle">
+    <h2 id="vaultTitle">🔑 Parmak izi girişi hazır</h2>
+    <p class="vault-text">Son adım: aşağıdaki metni kopyalayıp Claude'a gönderin (ya da <code>public/vault.json</code> dosyasına kaydedin). Yayınlandıktan sonra her cihazda parmak iziyle girebilirsiniz. Metin şifrelidir, paylaşmak güvenlidir.</p>
+    <p class="vault-text vault-note" id="vaultNote" hidden></p>
+    <div class="form-group">
+      <label for="vaultOutput">vault.json</label>
+      <textarea id="vaultOutput" class="vault-output" readonly></textarea>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="vaultCloseBtn">Kapat</button>
+      <button type="button" class="btn btn-primary" id="vaultCopyBtn">Kopyala</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -390,6 +432,7 @@ async function doLogin(event) {
     await fetchLicenses();
     $('tokenInput').value = '';
     showApp();
+    await finishTokenRenewal(token);
   } catch (err) {
     localStorage.removeItem(TOKEN_KEY);
     $('loginError').textContent = err instanceof AuthError
@@ -413,6 +456,276 @@ function showApp() {
   $('loginScreen').style.display = 'none';
   $('appScreen').style.display = 'block';
   renderLicenses();
+}
+
+// --- PASSKEY LOGIN (WebAuthn PRF) ---
+// public/vault.json (safe to publish, everything in it is encrypted):
+//   { v, iv, data, tokenWrap: {iv, data}, passkeys: [{ id, iv, wrapped, created }] }
+// - data:      GitHub token, encrypted with a random data key (DEK)
+// - passkeys:  DEK wrapped with a key derived from each passkey's PRF output
+// - tokenWrap: DEK wrapped with a key derived from the token itself, so a device
+//              logged in with the token can add a passkey without breaking others
+// Renewing the token = passkey login + paste new token; only data/tokenWrap change.
+const VAULT_URL = '/vault.json';
+const VAULT_VERSION = 1;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+let vault = null;
+let pendingDek = null; // DEK kept after a passkey login whose stored token has expired
+let pendingEnroll = null; // { rawId, id } when create() gave no PRF output (iOS): finish on next tap
+let vaultCopied = false;
+// One fixed PRF input for every passkey: outputs still differ per passkey, and plain
+// prf.eval works on more platforms than evalByCredential.
+const PRF_SALT = enc.encode('lisans-takip-prf-salt-v1');
+
+class UnsupportedError extends Error {}
+
+function bufToB64url(buf) {
+  let binary = '';
+  new Uint8Array(buf).forEach((b) => { binary += String.fromCharCode(b); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlToBuf(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+
+function randomBytes(length) {
+  return crypto.getRandomValues(new Uint8Array(length));
+}
+
+async function hkdfKey(secret, info) {
+  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode(info) },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+function dekKey(dekRaw) {
+  return crypto.subtle.importKey('raw', dekRaw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+function tokenWrapKey(token) {
+  return hkdfKey(enc.encode(token), 'lisans-takip-token-wrap-v1');
+}
+
+function prfKey(prfOutput) {
+  return hkdfKey(prfOutput, 'lisans-takip-vault-v1');
+}
+
+async function seal(key, bytes, aad) {
+  const iv = randomBytes(12);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(aad) }, key, bytes);
+  return { iv: bufToB64url(iv), data: bufToB64url(data) };
+}
+
+async function unseal(key, box, aad) {
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64urlToBuf(box.iv), additionalData: enc.encode(aad) },
+    key,
+    b64urlToBuf(box.data)
+  );
+  return new Uint8Array(plain);
+}
+
+function passkeyMessage(err) {
+  if (err && err.name === 'NotAllowedError') return 'İşlem iptal edildi veya süre doldu.';
+  if (err && err.name === 'OperationError') return 'Parmak izi kaydı çözülemedi. Token ile girip parmak izini yeniden ekleyin.';
+  if (err instanceof UnsupportedError) {
+    return 'Bu cihaz veya passkey parmak izi girişini desteklemiyor. Token ile devam edin.';
+  }
+  return 'Parmak izi işlemi başarısız: ' + (err && err.message ? err.message : err);
+}
+
+async function loadVault() {
+  try {
+    const res = await fetch(VAULT_URL, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.v === VAULT_VERSION && Array.isArray(data.passkeys) && data.passkeys.length) vault = data;
+  } catch (err) {
+    vault = null;
+  }
+  if (vault && window.PublicKeyCredential) {
+    $('passkeyLogin').hidden = false;
+    $('tokenLogin').open = false;
+  }
+}
+
+// Returns the DEK if the current token can unwrap it, otherwise null.
+async function dekFromToken(token) {
+  if (!vault || !vault.tokenWrap) return null;
+  try {
+    return await unseal(await tokenWrapKey(token), vault.tokenWrap, 'v1|tokenwrap');
+  } catch (err) {
+    return null;
+  }
+}
+
+async function buildVault(dekRaw, token, passkeys) {
+  return {
+    v: VAULT_VERSION,
+    ...(await seal(await dekKey(dekRaw), enc.encode(token), 'v1|token')),
+    tokenWrap: await seal(await tokenWrapKey(token), dekRaw, 'v1|tokenwrap'),
+    passkeys
+  };
+}
+
+function showVaultOutput(nextVault, note) {
+  vault = nextVault; // keep memory in sync with what is about to be published
+  vaultCopied = false;
+  $('vaultNote').textContent = note || '';
+  $('vaultNote').hidden = !note;
+  $('vaultOutput').value = JSON.stringify(nextVault, null, 2) + '\n';
+  $('vaultOverlay').classList.add('active');
+  $('vaultOutput').focus();
+}
+
+async function doPasskeyLogin() {
+  $('passkeyBtn').disabled = true;
+  $('loginError').textContent = '';
+  let dekRaw = null;
+  try {
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: randomBytes(32),
+        rpId: location.hostname,
+        allowCredentials: vault.passkeys.map((entry) => ({ type: 'public-key', id: b64urlToBuf(entry.id) })),
+        userVerification: 'required',
+        timeout: 60000,
+        extensions: { prf: { eval: { first: PRF_SALT } } }
+      }
+    });
+    const id = bufToB64url(assertion.rawId);
+    const entry = vault.passkeys.find((e) => e.id === id);
+    const prf = assertion.getClientExtensionResults().prf;
+    if (!entry || !prf || !prf.results || !prf.results.first) throw new UnsupportedError('prf');
+    dekRaw = await unseal(await prfKey(prf.results.first), { iv: entry.iv, data: entry.wrapped }, 'v1|' + id);
+    const token = dec.decode(await unseal(await dekKey(dekRaw), vault, 'v1|token'));
+    localStorage.setItem(TOKEN_KEY, token);
+    await fetchLicenses();
+    showApp();
+  } catch (err) {
+    localStorage.removeItem(TOKEN_KEY);
+    if (err instanceof AuthError && dekRaw) {
+      pendingDek = dekRaw;
+      $('tokenLogin').open = true;
+      $('loginError').textContent = 'Kayıtlı token\'ın süresi dolmuş. Yeni token\'ı yapıştırıp giriş yapın; parmak izi kayıtları güncellenecek.';
+    } else {
+      $('loginError').textContent = passkeyMessage(err);
+    }
+  } finally {
+    $('passkeyBtn').disabled = false;
+  }
+}
+
+// After a token login that followed an expired passkey login: re-encrypt with the new token.
+async function finishTokenRenewal(token) {
+  if (!pendingDek || !vault) return;
+  try {
+    const nextVault = await buildVault(pendingDek, token, vault.passkeys);
+    showVaultOutput(nextVault, 'Token yenilendi. Bu metin yayınlanınca tüm parmak izi kayıtları yeni token\'ı kullanır.');
+  } catch (err) {
+    showNotifyBar(passkeyMessage(err), false);
+  } finally {
+    pendingDek = null;
+  }
+}
+
+async function enrollPasskey() {
+  if (!window.PublicKeyCredential) {
+    showNotifyBar(passkeyMessage(new UnsupportedError('webauthn')), false);
+    return;
+  }
+  $('enrollBtn').disabled = true;
+  try {
+    if (pendingEnroll) {
+      await finishEnroll(await prfFromGet(pendingEnroll.rawId));
+      return;
+    }
+    const created = await navigator.credentials.create({
+      publicKey: {
+        challenge: randomBytes(32),
+        rp: { id: location.hostname, name: 'Lisans Takip' },
+        user: { id: randomBytes(16), name: 'lisans-takip', displayName: 'Lisans Takip' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        timeout: 60000,
+        extensions: { prf: { eval: { first: PRF_SALT } } }
+      }
+    });
+    const prf = created.getClientExtensionResults().prf;
+    if (prf && prf.enabled === false) throw new UnsupportedError('prf');
+    pendingEnroll = { rawId: created.rawId, id: bufToB64url(created.rawId) };
+    if (prf && prf.results && prf.results.first) {
+      await finishEnroll(prf.results.first);
+    } else {
+      // iOS returns PRF output only on get(), which needs a fresh tap.
+      $('enrollBtn').textContent = '🔑 Devam: doğrula';
+      showNotifyBar('Passkey oluşturuldu. Tamamlamak için "🔑 Devam: doğrula" butonuna basın.', true);
+    }
+  } catch (err) {
+    showNotifyBar(passkeyMessage(err), false);
+  } finally {
+    $('enrollBtn').disabled = false;
+  }
+}
+
+async function prfFromGet(rawId) {
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge: randomBytes(32),
+      rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: rawId }],
+      userVerification: 'required',
+      timeout: 60000,
+      extensions: { prf: { eval: { first: PRF_SALT } } }
+    }
+  });
+  const prf = assertion.getClientExtensionResults().prf;
+  if (!prf || !prf.results || !prf.results.first) throw new UnsupportedError('prf');
+  return prf.results.first;
+}
+
+async function finishEnroll(prfOutput) {
+  const { id } = pendingEnroll;
+  pendingEnroll = null;
+  $('enrollBtn').textContent = '🔑 Parmak izi';
+  const token = localStorage.getItem(TOKEN_KEY);
+  const existingDek = await dekFromToken(token);
+  const dekRaw = existingDek || randomBytes(32);
+  const keep = existingDek ? vault.passkeys.filter((e) => e.id !== id) : [];
+  const box = await seal(await prfKey(prfOutput), dekRaw, 'v1|' + id);
+  const entry = { id, iv: box.iv, wrapped: box.data, created: new Date().toISOString().slice(0, 10) };
+  const dropped = vault && !existingDek ? vault.passkeys.length : 0;
+  showVaultOutput(await buildVault(dekRaw, token, [...keep, entry]), dropped
+    ? `Not: token değiştiği için önceki ${dropped} parmak izi kaydı bu metinde yok; o cihazlarda yeniden ekleyin.`
+    : '');
+}
+
+async function copyVault() {
+  try {
+    await navigator.clipboard.writeText($('vaultOutput').value);
+    vaultCopied = true;
+    $('vaultCopyBtn').textContent = '✅ Kopyalandı';
+  } catch (err) {
+    $('vaultOutput').select();
+    $('vaultCopyBtn').textContent = 'Seçildi, elle kopyalayın';
+  }
+}
+
+function closeVault() {
+  if (!$('vaultOverlay').classList.contains('active')) return;
+  if (!vaultCopied && !confirm('Metni kopyalamadınız. Kapatırsanız bu kayıt kaybolur. Yine de kapatılsın mı?')) return;
+  $('vaultOverlay').classList.remove('active');
+  $('vaultCopyBtn').textContent = 'Kopyala';
+  $('enrollBtn').focus();
 }
 
 // --- LICENSES ---
@@ -532,6 +845,10 @@ async function deleteLicense(id) {
 
 // --- EVENTS ---
 $('loginForm').addEventListener('submit', doLogin);
+$('passkeyBtn').addEventListener('click', doPasskeyLogin);
+$('enrollBtn').addEventListener('click', enrollPasskey);
+$('vaultCopyBtn').addEventListener('click', copyVault);
+$('vaultCloseBtn').addEventListener('click', closeVault);
 $('logoutBtn').addEventListener('click', () => doLogout());
 $('addBtn').addEventListener('click', () => openModal(null));
 $('cancelBtn').addEventListener('click', closeModal);
@@ -540,7 +857,10 @@ $('modalOverlay').addEventListener('click', (e) => {
   if (e.target === $('modalOverlay')) closeModal();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') {
+    closeModal();
+    closeVault();
+  }
 });
 $('licensesGrid').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-action]');
@@ -553,6 +873,7 @@ $('licensesGrid').addEventListener('click', (e) => {
 });
 
 // --- STARTUP ---
+loadVault();
 if (localStorage.getItem(TOKEN_KEY)) {
   $('loginScreen').style.display = 'none';
   $('appScreen').style.display = 'block';
