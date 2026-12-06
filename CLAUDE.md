@@ -25,9 +25,8 @@
 | `public/sw.js` | Network-first cache for same-origin GETs only; never touches `api.github.com`. `CACHE_NAME = 'lisans-takip-vN'`. |
 | `public/manifest.json` | PWA manifest (name "Lisans Takip", theme `#16213e`, bg `#1a1a2e`). |
 | `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages on push. Custom domain is set in repo Pages settings (not a CNAME file). |
-| `netlify.toml` | **Temporary** — only keeps the old Netlify site alive until DNS points to Pages. Delete after the switch. |
 | data repo `licenses.json` | `{ "licenses": [ ... ] }`, sorted by `expiry_date`. Each app edit = one commit ("Lisans eklendi/düzenlendi/silindi: X"). |
-| data repo `scripts/check-licenses.js` | Node 20, no deps. Computes "today" in `Europe/Istanbul`, sends one Telegram message. Exits 1 on failure (GitHub emails the owner). |
+| data repo `scripts/check-licenses.js` | Node 20, no deps. Computes "today" in `Europe/Istanbul`, sends one Telegram message. Exits 1 on failure (GitHub emails the owner). Manual run with the `test` input (`FORCE_REPORT=true`) sends a connection-test message even when nothing is due. |
 
 ### Data model (`licenses.json`)
 `id` (int, max+1), `tenant_name`, `license_type`, `expiry_date` (`YYYY-MM-DD`), `snoozed_until` (`YYYY-MM-DD` or null), `notes` (or null), `created_at` (ISO).
@@ -42,7 +41,7 @@
 ### Secrets
 - Data repo Actions secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`.
 - The app repo is public: it must contain **no** secrets, tokens, passwords or customer data. Customer data lives only in the private data repo.
-- Git history of the app repo still contains old, now-unused Supabase/VAPID keys and the old password — Supabase project should be shut down after migration.
+- Git history of the app repo still contains old Supabase/VAPID keys and the old password. All are dead: Supabase project, Netlify site and cron-job.org job were deleted on 2026-12-06.
 
 ### Known limitations
 1. Scheduled Actions may start late (minutes, occasionally more) when GitHub is busy.
@@ -95,6 +94,7 @@ You are the orchestrator. Plan, decompose, synthesize — don't do volume work y
 - Never commit customer data (tenant names etc.) to the public app repo.
 - `licenses.json` is live data: no test entries, no bulk rewrites, no deletions without explicit approval.
 - Don't trigger the Telegram workflow to test without asking (it pings the owner).
+- This machine has a global `post-commit` hook (`/root/.git-hooks`) that auto-pushes: a commit is a push.
 - Don't change repo visibility, Pages settings, or secrets without asking.
 
 ## Definition of Done

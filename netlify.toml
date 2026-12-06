@@ -1,4 +1,0 @@
-# Temporary: keeps the old Netlify site serving public/ until DNS points to GitHub Pages.
-# Delete this file (and the Netlify site) after the switch.
-[build]
-  publish = "public"
