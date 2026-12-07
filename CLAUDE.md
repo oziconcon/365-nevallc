@@ -7,15 +7,15 @@
 - **Project name:** 365-nevallc — "Lisans Takip" (Microsoft 365 license expiry tracker)
 - **Live URL:** https://365.nevallc.com
 - **What it is:** Private internal PWA for one owner. NOT a public marketing site. Tracks tenant license expiry dates; a Telegram report is sent 3× a day when something expires within 10 days.
-- **Stack (GitHub only, no other platform except Telegram):**
+- **Stack (GitHub + Telegram, with cron-job.org only as the clock):**
   - App: static `public/` (single `index.html` with inline CSS + vanilla JS, `sw.js`, `manifest.json`, icons) → **GitHub Pages** via `.github/workflows/pages.yml`
   - Data: `licenses.json` in the **private** repo `oziconcon/365-nevallc-data`, read/written by the app through the GitHub Contents API
-  - Scheduler: **GitHub Actions** in the data repo (`.github/workflows/check-licenses.yml`) runs `scripts/check-licenses.js` at 09:07, 13:07, 18:07 TR (06:07/10:07/15:07 UTC, off the busy :00 minute)
+  - Scheduler: **cron-job.org** calls the GitHub API (`workflow_dispatch`, body `{"ref":"main"}`) at 09:00, 13:00, 18:00 TR → **GitHub Actions** in the data repo (`.github/workflows/check-licenses.yml`) runs `scripts/check-licenses.js`. No GitHub `schedule:` trigger on purpose (see Known limitations)
   - Notifications: Telegram Bot API only (Web Push was removed on purpose)
 - **Languages:** TR only (UI text, Telegram messages).
 - **Deploy:** `git push` to `main` → Pages workflow publishes `public/`. No build step.
 - **Repos:** `github.com/oziconcon/365-nevallc` (app, public) · `github.com/oziconcon/365-nevallc-data` (data + cron, private)
-- **Owner preference:** no paid/traditional hosting, no extra platforms. Keep everything on GitHub (+ Telegram).
+- **Owner preference:** no paid/traditional hosting, no extra platforms. Keep everything on GitHub (+ Telegram); cron-job.org was accepted only as the trigger clock.
 
 ## Architecture map (keep updated)
 
@@ -27,7 +27,7 @@
 | `public/manifest.json` | PWA manifest (name "Lisans Takip", theme `#16213e`, bg `#1a1a2e`). |
 | `.github/workflows/pages.yml` | Deploys `public/` to GitHub Pages on push. Custom domain is set in repo Pages settings (not a CNAME file). |
 | data repo `licenses.json` | `{ "licenses": [ ... ] }`, sorted by `expiry_date`. Each app edit = one commit ("Lisans eklendi/düzenlendi/silindi: X"). |
-| data repo `scripts/check-licenses.js` | Node 20, no deps. Computes "today" in `Europe/Istanbul`, sends one Telegram message. Exits 1 on failure (GitHub emails the owner). Scheduled runs that start during 22:00–08:00 TR (GitHub delay) exit without sending; manual runs are never skipped. Manual run with the `test` input (`FORCE_REPORT=true`) sends a connection-test message even when nothing is due. |
+| data repo `scripts/check-licenses.js` | Node 20, no deps. Computes "today" in `Europe/Istanbul`, sends one Telegram message. Exits 1 on failure (GitHub emails the owner). Manual run with the `test` input (`FORCE_REPORT=true`) sends a connection-test message even when nothing is due. |
 
 ### Data model (`licenses.json`)
 `id` (int, max+1), `tenant_name`, `license_type`, `expiry_date` (`YYYY-MM-DD`), `snoozed_until` (`YYYY-MM-DD` or null), `notes` (or null), `created_at` (ISO).
@@ -41,8 +41,9 @@
 
 ### Secrets
 - Data repo Actions secrets: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`.
+- The cron-job.org job sends its own fine-grained token (meant to be data repo only, Actions read/write only) in its `Authorization` header. It is separate from the app token.
 - The app repo is public: it must contain **no** secrets, tokens, passwords or customer data. Customer data lives only in the private data repo.
-- Git history of the app repo still contains old Supabase/VAPID keys and the old password. All are dead: Supabase project, Netlify site and cron-job.org job were deleted on 2026-12-06.
+- Git history of the app repo still contains old Supabase/VAPID keys and the old password. All are dead: Supabase project, Netlify site and the old cron-job.org job were deleted on 2026-12-06.
 
 ### Login
 - Primary: "🔑 Parmak izi ile giriş" (passkey + PRF). Enrol from inside the app with "🔑 Parmak izi" → copy JSON → commit as `public/vault.json` (validate `v === 1` and shape before committing; never edit entries by hand).
@@ -52,7 +53,7 @@
 - Support: Android/Chrome with Google Password Manager, iOS/macOS 18+. Windows Hello mostly lacks PRF (use phone QR). iCloud and Google passkeys are separate → enrol once per ecosystem.
 
 ### Known limitations
-1. Scheduled Actions may start late — on 2026-12-06 (workflow's first day) runs were 7–8.5 h late (18:00 report arrived 01:15). Mitigated by :07 minutes and the night guard; a late report may be skipped and comes at the next slot.
+1. GitHub's own `schedule:` proved unreliable here (2026-12-06: runs hours late, one at 01:15 TR; 2026-12-07: morning and noon runs had not started by 13:57 TR) → replaced by cron-job.org. If reports stop: check the cron-job.org job history (expect HTTP 204; 401 = token/header problem), then the Actions runs.
 2. App token has no expiration. If it is ever revoked, the app shows "Anahtar geçersiz veya süresi dolmuş" → owner creates a new token (see Login).
 3. Two devices editing at the same moment → second save gets a conflict message and must retry.
 4. `actions/deploy-pages` sometimes fails with "Deployment failed, try again later" (seen twice on 2026-12-06): just `gh run rerun <id>`.

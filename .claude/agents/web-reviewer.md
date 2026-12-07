@@ -31,7 +31,7 @@ You do not rewrite code — you report problems precisely so fast-worker can fix
 - [ ] Field changes applied end-to-end (form, open, save, render, Telegram text)
 
 ### GitHub Actions
-- [ ] Data repo workflow: cron times in UTC match intended TR times; `workflow_dispatch` present; secrets passed via `env`
+- [ ] Data repo workflow: `workflow_dispatch` present (cron-job.org triggers it), no `schedule:` trigger; secrets passed via `env`
 - [ ] Script exits non-zero on Telegram/parse failure (so GitHub notifies the owner)
 - [ ] Pages workflow publishes `public/` only; permissions minimal (`pages: write`, `id-token: write`, `contents: read`)
 

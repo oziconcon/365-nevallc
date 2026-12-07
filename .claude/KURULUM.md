@@ -27,7 +27,7 @@ mekanik işleri Sonnet'e (`fast-worker`) dağıtır; bitirmeden önce
   JSON-LD kuralları kaldırıldı; `noindex` kullanılıyor.
 - Her şey **GitHub'da**: uygulama GitHub Pages'te, veri private
   `365-nevallc-data` reposunda (`licenses.json`), Telegram raporu GitHub
-  Actions ile günde 3 kez (09:00, 13:00, 18:00).
+  Actions ile günde 3 kez (09:00, 13:00, 18:00; saatinde cron-job.org tetikler).
 - Deploy FTP değil, `git push` → dosyalar repo içinde doğrudan düzenlenir.
 - Tek dil (TR) → çeviri kuralları kaldırıldı.
 - Yeni kurallar: public repoya sır veya müşteri verisi girmez, `sw.js`
